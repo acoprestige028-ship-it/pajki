@@ -1,0 +1,16 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Portfolio shots</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+<style>*{box-sizing:border-box}body{margin:0;width:1600px;height:1200px;overflow:hidden;font-family:Rubik,sans-serif;background:#f6c53d;color:#17332c;position:relative}
+h1{font-size:92px;line-height:1.02;font-weight:800;letter-spacing:-.025em;margin:0}p{font-size:32px;line-height:1.4;margin:28px 0 0}
+.ph{position:absolute;border-radius:58px;background:#17332c;padding:14px;box-shadow:26px 26px 0 #dfa81f}.ph div{border-radius:45px;overflow:hidden;width:100%;height:100%}
+iframe{border:0;width:390px;height:844px;transform-origin:0 0;display:block}small{position:absolute;bottom:34px;font-size:22px}
+.dark{background:#14251f;color:#f3f0e2}.dark .ph{background:#2d443b;box-shadow:26px 26px 0 #0b1713}</style><body><script>
+const S=new URLSearchParams(location.search).get('s')||'1',L=(l)=>localStorage.setItem('pajki.v1',JSON.stringify({v:1,demo:true,baby:{name:'Vuk',birth:'2026-07-20'},events:[],lang:l,country:'RS'}));
+const N='<small>Self-initiated concept. Demo data.</small>',ph=(x,y,w,h)=>`<div class="ph" style="left:${x}px;top:${y}px;width:${390*w+28}px;height:${844*w+28}px"><div><iframe data-h="${h}" style="transform:scale(${w})"></iframe></div></div>`;
+const V={1:['',`<div style="position:absolute;left:100px;top:300px;width:780px"><h1>The next nap, shown as a window</h1><p>Baby sleep tracker for Balkan parents.<br>Five language options, private by design.</p></div>${ph(990,58,1.22,'danas|960|')}${N.replace('<small','<small style="left:100px"')}`],
+2:['',`<div style="position:absolute;left:100px;top:70px;width:1400px"><h1 style="font-size:70px">Rhythm, health and handover</h1></div>${ph(100,200,1.02,'ritam|960|')}${ph(588,200,1.02,'zdravlje|960|')}${ph(1076,200,1.02,'predaja|960|')}${N.replace('<small','<small style="left:100px"')}`],
+4:['',`<div style="position:absolute;left:100px;top:70px;width:1400px"><h1 style="font-size:70px">Second look: the day as a dial</h1></div>${ph(330,200,1.02,'danas|960||sky')}${ph(850,200,1.02,'danas|1380|dark|sky')}${N.replace('<small','<small style="left:100px"')}`],
+3:['dark',`<div style="position:absolute;left:850px;top:330px;width:650px"><h1>Built for 3 a.m.</h1><p>A dark screen, one big button, and logging in plain words: “bottle 120 ml”.</p></div>${ph(190,58,1.22,'danas|1380|dark')}${N.replace('<small','<small style="left:850px"')}`]};
+L('en');document.body.className=V[S][0];document.body.innerHTML=V[S][1];
+document.querySelectorAll('iframe').forEach(f=>{const[h,m,th,lk]=f.dataset.h.split('|');f.onload=()=>setTimeout(()=>{const d=f.contentDocument,go=()=>{d.documentElement.dataset.theme=th||'light';const c=d.querySelector('#clk');c.value=m;c.dispatchEvent(new Event('input',{bubbles:true}));const s=d.createElement('style');s.textContent='#demo{display:none}::-webkit-scrollbar{display:none}#cl,#cr{transition:none!important}';d.head.append(s)};if(lk){f.contentWindow.location.hash='profil';setTimeout(()=>{d.querySelector('[data-look=sky]').click();setTimeout(go,500)},500)}else go()},400);f.src='../index.html#'+h});
+</script>
