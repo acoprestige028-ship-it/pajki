@@ -111,7 +111,7 @@ function hero() {
   const now = clock(), d = heroData(now), el = $('#hero'); if (!el) return;
   const sk = S.look === 'sky' ? dialArt(now, d) : null; el.style.background = sk ? sk.bg : ''; el.style.color = sk ? sk.ink : '';
   const open = el.querySelector('details')?.open;
-  el.innerHTML = `<div class="in">${sk ? sk.svg : draw(d.p, d.night, esc(d.h))}<div class="say"><h1>${esc(d.h)}</h1><p>${esc(d.s)}</p>${d.why ? `<details class="full"${open ? ' open' : ''}><summary>${t('whyT')}</summary><ul>${d.why.map(x => `<li>${x}</li>`).join('')}</ul></details>` : ''}</div></div>`;
+  el.innerHTML = `<div class="in">${sk ? sk.svg : draw(d.p, d.night, esc(d.h))}<div class="say"><h1>${esc(d.h)}</h1><p>${esc(d.s)}</p>${d.why ? `<details class="full"${open ? ' open' : ''}><summary>${t('whyT')}</summary><ul>${d.why.map(x => `<li>${x}</li>`).join('')}</ul></details>` : ''}<p class="full"><button class="txt" data-look="${sk ? 'window' : 'sky'}">${t('lookSw')}: ${t(sk ? 'look_window' : 'look_sky')}</button></p></div></div>`;
 }
 const lastSide = () => { const f = S.events.filter(e => e.mode === 'breast' && (e.side === 'left' || e.side === 'right')).sort((a, b) => b.start - a.start)[0]; return f && (f.side === 'left' ? 'right' : 'left'); };
 function ago(type, mode) { const e = S.events.filter(x => x.type === type && (!mode || x.mode === mode)).sort((a, b) => b.start - a.start)[0]; return e ? hm(e.start) : ''; }
@@ -245,18 +245,38 @@ function submitForm() {
 }
 
 // ---------- Zvuk ----------
-const noise = { k: null };
+// Pravi WAV u <audio>: za razliku od Web Audio, iPhone ga pušta i kad je telefon na nečujno.
+const noise = { k: null, url: {} };
+function wav(k) {
+  const R = 22050, N = R * 20, X = R / 2, T = N + X, x = new Float32Array(T), PI2 = Math.PI * 2;
+  let lo = 0, a = 0, b = 0, c = 0;
+  for (let i = 0; i < T; i++) {
+    const w = Math.random() * 2 - 1, s = i / R;
+    lo += .06 * (w - lo); a += .75 * (w - a); b += .3 * (w - b); c += .22 * (b - c);
+    x[i] = k === 'dryer' ? lo * 1.6 + b * .55 + .05 * Math.sin(PI2 * 240 * s) + .035 * Math.sin(PI2 * 720 * s)
+      : k === 'rain' ? a * .5 + lo * .6
+      : (a - c) * (.3 + .7 * Math.sin(Math.PI * 11 * s / 20) ** 2);
+  }
+  for (let i = 0; i < X; i++) { const p = i / X; x[i] = x[i] * Math.sqrt(p) + x[N + i] * Math.sqrt(1 - p); }
+  let e = 0; for (let i = 0; i < N; i++) e += x[i] * x[i];
+  const g = .17 / Math.sqrt(e / N), v = new DataView(new ArrayBuffer(44 + N * 2)), str = (o, q) => [...q].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  str(0, 'RIFF'); v.setUint32(4, 36 + N * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, R, true); v.setUint32(28, R * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, N * 2, true);
+  for (let i = 0; i < N; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i] * g)) * 32767, true);
+  return URL.createObjectURL(new Blob([v], { type: 'audio/wav' }));
+}
+const noiseUi = () => document.querySelectorAll('[data-noise]').forEach(x => x.setAttribute('aria-pressed', x.dataset.noise === noise.k));
+function stopNoise() { noise.k = null; noise.el?.pause(); noiseUi(); }
 function play(k) {
-  if (noise.ctx) { const { ctx, g } = noise; g.gain.setTargetAtTime(0, ctx.currentTime, .15); setTimeout(() => ctx.close(), 700); clearTimeout(noise.to); noise.ctx = null; }
-  if (!k || noise.k === k) { noise.k = null; return; }
-  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-  const ctx = new AC(), len = ctx.sampleRate * 8, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0), g = ctx.createGain(), src = ctx.createBufferSource(), fl = ctx.createBiquadFilter();
-  let b = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b = (b + .03 * w) / 1.03; d[i] = k === 'dryer' ? b * 6 + w * .05 : k === 'rain' ? b * 2 + w * .22 : w * .5; }
-  for (let i = 0; i < 4000; i++) d[len - 4000 + i] = d[len - 4000 + i] * (1 - i / 4000) + d[i] * (i / 4000);
-  fl.type = k === 'shh' ? 'bandpass' : 'lowpass'; fl.frequency.value = { rain: 6500, dryer: 1300, shh: 2600 }[k]; fl.Q.value = .6;
-  src.buffer = buf; src.loop = true; src.loopStart = 4000 / ctx.sampleRate; src.connect(fl).connect(g).connect(ctx.destination); g.gain.value = 0; g.gain.setTargetAtTime(.22, ctx.currentTime, .4);
-  if (k === 'shh') { const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = .55; og.gain.value = .1; o.connect(og).connect(g.gain); o.start(); }
-  src.start(); Object.assign(noise, { k, ctx, g, to: setTimeout(() => { play(null); render(); }, 30 * MIN) });
+  if (noise.k === k) return stopNoise();
+  if (!noise.el) {
+    noise.el = new Audio(); noise.el.loop = true;
+    noise.el.addEventListener('timeupdate', () => { if (noise.k && Date.now() > noise.end) stopNoise(); });
+    noise.el.addEventListener('pause', () => { if (noise.k && noise.el.paused) stopNoise(); });
+  }
+  noise.el.src = noise.url[k] ||= wav(k); noise.k = k; noise.end = Date.now() + 30 * MIN; noiseUi();
+  noise.el.play().catch(e => { if (e.name !== 'AbortError' && noise.k === k) { stopNoise(); toast(t('noiseBad')); } });
+  if (navigator.mediaSession && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: t('n_' + k), artist: 'Pajki' });
 }
 
 // ---------- Crtanje ----------
@@ -283,9 +303,9 @@ document.addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.do) DO[d.do](b); else if (d.add) openForm(d.add); else if (d.edit) openForm(null, S.events.find(e => e.id === d.edit));
   else if (d.day) { viewDay = Math.max(0, viewDay + +d.day); $('#log').innerHTML = logHtml(); }
-  else if (d.noise) { play(d.noise); document.querySelectorAll('[data-noise]').forEach(x => x.setAttribute('aria-pressed', x.dataset.noise === noise.k)); }
+  else if (d.noise) play(d.noise);
   else if (d.hand) { hand = d.hand; render(); }
-  else if (d.look) { S.look = d.look; save(); location.hash = 'danas'; }
+  else if (d.look) { S.look = d.look; save(); if (tab() === 'danas') hero(); else location.hash = 'danas'; }
 });
 document.addEventListener('submit', ev => {
   ev.preventDefault(); const id = ev.target.id;
